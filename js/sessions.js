@@ -316,7 +316,7 @@ function runView(){
       <div><div class="label" data-clock="leftlbl">Left In Session</div><div class="v" data-clock="left">0:00</div></div>
       <div><div class="label">Planned</div><div class="v">${clock(planned())}</div></div></div>
     ${paused?`<p class="s-paused">Paused. The clocks are stopped.</p>`:""}
-    <div class="s-alrow s-music"><span class="hint">${run.music?"<b>Music Mode on:</b> your own audio keeps playing; no lock-screen card. Set your own timer.":"Playing your own music or podcast? Music Mode keeps it playing."}</span>
+    <div class="s-alrow s-music"><span class="hint">${run.music?"<b>Music Mode on:</b> your own audio keeps playing. No alarm and no lock-screen card: set your own timer.":"Playing your own music or podcast? Music Mode keeps it playing."}</span>
       <button class="r-opt" data-act="music" aria-pressed="${!!run.music}">${run.music?"✓ Music Mode":"Music Mode"}</button></div>
   </section>`}
   <div class="row s-ctl"><button class="play" data-act="next">${last?"Finish Session":"Finish Block"}</button>
@@ -462,12 +462,12 @@ function section(){
   if(b.up)return {key:run.i+":up",name:sOf(b).title,up:true,left:1e12,len:1e12,next:{act:"next",label:last?"Finish Session":"Finish Block"}};
   return {key:run.i+":b",name:sOf(b).title,left:b.min*60000-(el-b.at),len:b.min*60000,next:{act:"next",label:last?"Finish Session":"Finish Block"}};
 }
-const alarmMuted=sec=>!!sec.up||!alarmOn()||!!(run.alarmOff||{})[sec.key];
+const alarmMuted=sec=>!!sec.up||musicMode()||!alarmOn()||!!(run.alarmOff||{})[sec.key];
 const isRinging=sec=>!!(run&&run.since&&!inCheck()&&!alarmMuted(sec)&&sec.left<=0&&sec.left>-CHIME_SECS*1000);
 /* Music Mode (Nov 30): Android lets one app play at a time, so the hum pauses music or podcasts played to headphones.
-   In Music Mode there is no hum and no lock-screen card; the alarm is short beeps through Web Audio, which plays over
-   other audio and rises faster (10 s). The screen is NOT kept on (owner's choice: not in a pocket), so with the screen off
-   the app may sleep and the alarm can't be trusted: tapping Music Mode on shows "Reminder: Set Your Own Timer"
+   In Music Mode there is no hum, no lock-screen card and no alarm at all (Nov 30: Music Mode doubles as the alarm's
+   on/off switch; the clock still turns orange when time is up). The screen is not kept on. Tapping Music Mode on shows
+   "Reminder: Set Your Own Timer"
    (only on that tap; not when a session starts with it carried over).
    Default: off for the first session of each day; the choice then carries to later sessions that day until Check Out
    (rg.settings.music + rg.settings.musicDate). */
@@ -478,7 +478,7 @@ function musicReminder(){
   if(document.getElementById("musicTip"))return;
   const m=document.createElement("div");m.id="musicTip";m.className="s-modal";m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");m.setAttribute("aria-labelledby","musicTipH");
   m.innerHTML=`<div class="s-modalbox"><h2 id="musicTipH">Reminder: Set Your Own Timer</h2>
-    <p class="hint">Music Mode keeps your music playing, but with the screen off the app's alarm may not ring on time.</p>
+    <p class="hint">Music Mode keeps your music playing and turns off the app's alarm.</p>
     <button class="play" data-close>Got It</button></div>`;
   m.addEventListener("click",e=>{if(e.target===m||e.target.closest("[data-close]"))m.remove()});
   document.body.appendChild(m);m.querySelector("[data-close]").focus();
@@ -489,14 +489,8 @@ function syncAlarm(){
     if(!run||musicMode())Lock.stop();else Lock.pause();
     showAlarm(null);if(run&&!inCheck()&&!musicMode())updateLock();return}
   const sec=section(),off=alarmMuted(sec);
-  if(musicMode()){
-    Lock.stop();
-    const at=Date.now()+sec.left,[pk,pa,po]=alarmSig.split("@");
-    if(pk!=="m"+sec.key||Math.abs(at-(+pa||0))>2500||po!==(off?"1":"0")){
-      alarmSig="m"+sec.key+"@"+at+"@"+(off?"1":"0");Alarm.cancel();
-      if(!off&&sec.left>-CHIME_SECS*1000)Alarm.play(Math.max(at,Date.now()),CHIME_SECS+Math.min(0,sec.left/1000),10);
-    }
-    showAlarm(!off&&sec.left<=0?sec:null);return}
+  /* Music Mode is also the alarm's off switch: no hum, no beeps, no Time's Up bar (the clock still turns orange). */
+  if(musicMode()){Lock.stop();if(alarmSig){Alarm.cancel();alarmSig=""}showAlarm(null);return}
   /* Rebuild the clip only when the section changes, its end time moves (pause/resume, step change), or the alarm is
      switched off or stopped. */
   const at=Date.now()+sec.left,[pk,pa,po]=alarmSig.split("@");
