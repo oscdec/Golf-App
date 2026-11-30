@@ -179,7 +179,7 @@ function start(ids,label){
   ids=ids.filter(id=>SESS[id]);if(!ids.length)return;
   /* The check-in is once a day: the first session of the day asks before the clock starts; later ones start right away. */
   const asked=!!dayCI(Store.today()).start;
-  run={id:Store.uid(),label,date:Store.today(),startedAt:Date.now(),acc:0,since:asked?Date.now():null,i:0,ci:{start:asked?"day":null,end:null},cd:{},
+  run={id:Store.uid(),music:!!Store.get("settings",{}).music,label,date:Store.today(),startedAt:Date.now(),acc:0,since:asked?Date.now():null,i:0,ci:{start:asked?"day":null,end:null},cd:{},
     blocks:ids.map(id=>({s:id,min:SESS[id].min,at:0,games:[],...(SESS[id].routines&&SESS[id].routines.length===1?{r:SESS[id].routines[0],st:0,stAt:0,tally:{}}:{})}))};
   saveRun();P.go("run");
 }
@@ -187,7 +187,7 @@ function startOpen(o){
   if(run){P.go("run");return}
   const d=OPEN_DISC.find(x=>x[0]===o.disc);if(!d)return;
   const asked=!!dayCI(Store.today()).start,up=o.mode==="up";
-  run={id:Store.uid(),label:"Open Practice",date:Store.today(),startedAt:Date.now(),acc:0,since:asked?Date.now():null,i:0,ci:{start:asked?"day":null,end:null},cd:{},
+  run={id:Store.uid(),music:!!Store.get("settings",{}).music,label:"Open Practice",date:Store.today(),startedAt:Date.now(),acc:0,since:asked?Date.now():null,i:0,ci:{start:asked?"day":null,end:null},cd:{},
     blocks:[{s:"open",disc:d[0],title:"Open Practice · "+d[1],min:up?0:o.min,up,at:0,games:[]}]};
   saveRun();P.go("run");
 }
@@ -316,7 +316,9 @@ function runView(){
       <div><div class="label" data-clock="leftlbl">Left In Session</div><div class="v" data-clock="left">0:00</div></div>
       <div><div class="label">Planned</div><div class="v">${clock(planned())}</div></div></div>
     ${paused?`<p class="s-paused">Paused. The clocks are stopped.</p>`:""}
-    <div class="s-alrow"><span class="hint">Alarm at the end of each section · rises to your media volume · works with the screen locked</span>
+    <div class="s-alrow s-music"><span class="hint">${run.music?"<b>Music Mode on:</b> your own music or podcast keeps playing. Alarm beeps play over it. No lock-screen card; the screen stays on so the alarm can ring on time.":"Playing your own music or podcast? Turn on Music Mode so the app doesn't pause it."}</span>
+      <button class="r-opt" data-act="music" aria-pressed="${!!run.music}">${run.music?"✓ Music Mode":"Music Mode"}</button></div>
+    <div class="s-alrow"><span class="hint">Alarm at the end of each section · rises to your media volume${run.music?"":" · works with the screen locked"}</span>
       <button class="ghost sm" data-act="altest">Test</button><button class="ghost sm" data-act="altoggle" aria-pressed="${alarmOn()}">${alarmOn()?"Alarm On":"Alarm Off"}</button></div>
   </section>`}
   <div class="row s-ctl"><button class="play" data-act="next">${last?"Finish Session":"Finish Block"}</button>
@@ -463,12 +465,33 @@ function section(){
 }
 const alarmMuted=sec=>!!sec.up||!alarmOn()||!!(run.alarmOff||{})[sec.key];
 const isRinging=sec=>!!(run&&run.since&&!inCheck()&&!alarmMuted(sec)&&sec.left<=0&&sec.left>-CHIME_SECS*1000);
+/* Music Mode (Nov 30): Android lets one app play at a time, so the hum pauses music or podcasts played to headphones.
+   In Music Mode there is no hum and no lock-screen card; the alarm is short beeps through Web Audio, which plays over
+   other audio, rising faster (10 s), and the screen is kept on (a page left in the background with the screen off can
+   be put to sleep, which would delay the alarm). Chosen per session in the clock panel; the last choice is the default. */
+const musicMode=()=>!!(run&&run.music);
+let wake=null;
+async function syncWake(){
+  const want=!!(run&&run.music&&run.since&&!inCheck()&&document.visibilityState==="visible");
+  if(want&&!wake){try{wake=await navigator.wakeLock?.request("screen");wake?.addEventListener("release",()=>{wake=null})}catch(e){wake=null}}
+  else if(!want&&wake){try{wake.release()}catch(e){}wake=null}
+}
+document.addEventListener("visibilitychange",()=>syncWake());
 function syncAlarm(){
+  syncWake();
   if(!run||!run.since||inCheck()){
     if(alarmSig){Alarm.cancel();alarmSig=""}
-    if(!run)Lock.stop();else Lock.pause();
-    showAlarm(null);if(run&&!inCheck())updateLock();return}
+    if(!run||musicMode())Lock.stop();else Lock.pause();
+    showAlarm(null);if(run&&!inCheck()&&!musicMode())updateLock();return}
   const sec=section(),off=alarmMuted(sec);
+  if(musicMode()){
+    Lock.stop();
+    const at=Date.now()+sec.left,[pk,pa,po]=alarmSig.split("@");
+    if(pk!=="m"+sec.key||Math.abs(at-(+pa||0))>2500||po!==(off?"1":"0")){
+      alarmSig="m"+sec.key+"@"+at+"@"+(off?"1":"0");Alarm.cancel();
+      if(!off&&sec.left>-CHIME_SECS*1000)Alarm.play(Math.max(at,Date.now()),CHIME_SECS+Math.min(0,sec.left/1000),10);
+    }
+    showAlarm(!off&&sec.left<=0?sec:null);return}
   /* Rebuild the clip only when the section changes, its end time moves (pause/resume, step change), or the alarm is
      switched off or stopped. */
   const at=Date.now()+sec.left,[pk,pa,po]=alarmSig.split("@");
@@ -485,7 +508,7 @@ function syncAlarm(){
 function stopSound(){if(!run)return;const sec=section();run.alarmOff=run.alarmOff||{};run.alarmOff[sec.key]=true;Alarm.cancel();saveRun();showAlarm(null);syncAlarm()}
 Lock.onEnded=()=>{alarmSig="";syncAlarm()};
 /* If the sound couldn't start (the browser wants a tap first, e.g. after the app was reopened), the next tap starts it. */
-document.addEventListener("pointerdown",()=>{if(run&&run.since&&!inCheck()&&!Lock.playing()){alarmSig="";setTimeout(syncAlarm,0)}},{capture:true});
+document.addEventListener("pointerdown",()=>{if(run&&run.since&&!inCheck()&&!musicMode()&&!Lock.playing()){alarmSig="";setTimeout(syncAlarm,0)}},{capture:true});
 
 /* The lock-screen card: section and its time, the block and its time, and time practiced. */
 let msOwned=false,msKey="";
@@ -659,9 +682,12 @@ const act={
     if(!confirm("Discard this session? None of its time counts toward your practice, and nothing is marked done. Games you finished in it stay in their own history."))return;
     run=null;Store.set("run",null);P.go("",true);P.render()},
 
+  music(){if(!run)return;run.music=!run.music;const st=Store.get("settings",{});st.music=run.music;Store.set("settings",st);
+    alarmSig="";Alarm.cancel();if(run.music)Lock.stop();saveRun();P.render()},
   altoggle(){const st=Store.get("settings",{});st.alarm=!alarmOn();Store.set("settings",st);if(!st.alarm)Alarm.cancel();P.render()},
   /* Test: 12 seconds, rising from the same quiet start to full, so you can hear the climb. */
-  altest(){const a=new Audio(makeClip(0,12,10,false));a.onended=()=>URL.revokeObjectURL(a.src);
+  altest(){if(musicMode()){Alarm.play(Date.now()+50,12,10);alarmSig="";setTimeout(()=>{Alarm.cancel();syncAlarm()},12300);return}
+    const a=new Audio(makeClip(0,12,10,false));a.onended=()=>URL.revokeObjectURL(a.src);
     const p=a.play();if(p&&p.catch)p.catch(()=>{Alarm.play(Date.now()+50,12,10);setTimeout(()=>Alarm.cancel(),12300)})},
   ci(el){if(!run)return;run.cd=run.cd||{};const q=el.dataset.q;run.cd[q]=q==="hq"?+el.dataset.v:el.dataset.v;saveRun();P.render()},
   cistart(){if(!run||!CI_Q.every(([k])=>(run.cd||{})[k]!=null))return;run.ci.start={...run.cd,at:Date.now()};run.cd={};run.since=Date.now();
