@@ -510,7 +510,6 @@ button,.ghost,.r-opt,.p-btn,.r-back,.r-name,.s-name,.r-title,summary,h2,h3,.seg 
 .s-albtns .play{background:var(--on-done);color:var(--done);flex:1}
 .s-alrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .s-alrow .hint{flex:1;min-width:12em;margin:0}
-.s-alrow [aria-pressed="false"]{color:var(--muted)}
 @keyframes s-alin{from{transform:translateY(20px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.s-alarm{animation:none}}
 

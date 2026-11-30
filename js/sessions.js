@@ -316,10 +316,8 @@ function runView(){
       <div><div class="label" data-clock="leftlbl">Left In Session</div><div class="v" data-clock="left">0:00</div></div>
       <div><div class="label">Planned</div><div class="v">${clock(planned())}</div></div></div>
     ${paused?`<p class="s-paused">Paused. The clocks are stopped.</p>`:""}
-    <div class="s-alrow s-music"><span class="hint">${run.music?"<b>Music Mode on:</b> your own music or podcast keeps playing. No lock-screen card. Alarm beeps play over your audio while the app is on screen; with the screen off they may not ring on time, so set your own timer.":"Playing your own music or podcast? Turn on Music Mode so the app doesn't pause it."}</span>
+    <div class="s-alrow s-music"><span class="hint">${run.music?"<b>Music Mode on:</b> your own audio keeps playing; no lock-screen card. Set your own timer.":"Playing your own music or podcast? Music Mode keeps it playing."}</span>
       <button class="r-opt" data-act="music" aria-pressed="${!!run.music}">${run.music?"✓ Music Mode":"Music Mode"}</button></div>
-    <div class="s-alrow"><span class="hint">Alarm at the end of each section · rises to your media volume${run.music?"":" · works with the screen locked"}</span>
-      <button class="ghost sm" data-act="altest">Test</button><button class="ghost sm" data-act="altoggle" aria-pressed="${alarmOn()}">${alarmOn()?"Alarm On":"Alarm Off"}</button></div>
   </section>`}
   <div class="row s-ctl"><button class="play" data-act="next">${last?"Finish Session":"Finish Block"}</button>
     <button class="ghost" data-act="pause">${paused?"Resume":"Pause"}</button>
@@ -453,7 +451,8 @@ const Lock=(()=>{
   let onEnded=null;
   return {play,pause,stop,el,playing:()=>on&&ok&&!el.paused,started:()=>!!url,set onEnded(f){onEnded=f}};
 })();
-const alarmOn=()=>Store.get("settings",{}).alarm!==false;
+/* The alarm is always on (Nov 30: the on/off switch and Test button were removed; Music Mode is the only sound switch). */
+const alarmOn=()=>true;
 let alarmSig="";
 /* The section running now: its key, when it ends (as a clock time), and what "next" does. */
 function section(){
@@ -690,11 +689,6 @@ const act={
 
   music(){if(!run)return;run.music=!run.music;setMusicDefault(run.music);
     alarmSig="";Alarm.cancel();if(run.music)Lock.stop();saveRun();P.render();if(run.music)musicReminder()},
-  altoggle(){const st=Store.get("settings",{});st.alarm=!alarmOn();Store.set("settings",st);if(!st.alarm)Alarm.cancel();P.render()},
-  /* Test: 12 seconds, rising from the same quiet start to full, so you can hear the climb. */
-  altest(){if(musicMode()){Alarm.play(Date.now()+50,12,10);alarmSig="";setTimeout(()=>{Alarm.cancel();syncAlarm()},12300);return}
-    const a=new Audio(makeClip(0,12,10,false));a.onended=()=>URL.revokeObjectURL(a.src);
-    const p=a.play();if(p&&p.catch)p.catch(()=>{Alarm.play(Date.now()+50,12,10);setTimeout(()=>Alarm.cancel(),12300)})},
   ci(el){if(!run)return;run.cd=run.cd||{};const q=el.dataset.q;run.cd[q]=q==="hq"?+el.dataset.v:el.dataset.v;saveRun();P.render()},
   cistart(){if(!run||!CI_Q.every(([k])=>(run.cd||{})[k]!=null))return;run.ci.start={...run.cd,at:Date.now()};run.cd={};run.since=Date.now();
     const b=blk();if(b.r)b.stAt=0;saveRun();P.render()},

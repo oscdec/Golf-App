@@ -31,7 +31,7 @@ with sync_playwright() as p:
     md=J(pg,"({t:navigator.mediaSession.metadata.title,a:navigator.mediaSession.metadata.artist,s:navigator.mediaSession.playbackState})")
     check(md["t"].startswith("Warm-Up · 4:5") and "Technical Chipping" in md["a"] and "Practiced 0:0" in md["a"] and md["s"]=="playing",f"lock screen shows section, block and practiced ({md})")
     check(pg.locator("#alarmBar").count()==0,"no bar before time is up")
-    check(pg.locator("[data-act=altoggle]").text_content()=="Alarm On","alarm toggle shows on")
+    check(pg.locator("[data-act=altoggle],[data-act=altest]").count()==0 and "Alarm at the end" not in pg.content(),"no Test or Alarm On/Off buttons (the alarm is always on)")
     # jump the warm-up (5 min) to 2 s from the end
     J(pg,"(()=>{const r=JSON.parse(localStorage.getItem('rg.run'));r.since-=(5*60-2)*1000;localStorage.setItem('rg.run',JSON.stringify(r))})()")
     pg.reload();pg.wait_for_timeout(3500)
@@ -55,9 +55,9 @@ with sync_playwright() as p:
     check(pg.locator("#alarmBar").count()==1 and "Finish Session" in pg.locator("#alarmBar").text_content(),"bar shows on other tabs; last section offers Finish Session")
     pg.evaluate("location.hash='#practice/run'");pg.wait_for_timeout(300)
     # turning the alarm off removes it
-    pg.click("[data-act=altoggle]");pg.wait_for_timeout(1300)
-    check(pg.locator("#alarmBar").count()==0 and pg.locator("[data-act=altoggle]").text_content()=="Alarm Off","alarm can be switched off")
-    pg.click("[data-act=altoggle]");pg.wait_for_timeout(200)
+    J(pg,"(()=>{const s=JSON.parse(localStorage.getItem('rg.settings')||'{}');s.alarm=false;localStorage.setItem('rg.settings',JSON.stringify(s))})()")
+    pg.reload();pg.wait_for_timeout(1500)
+    check(pg.locator("#alarmBar").count()==1,"an old Alarm Off setting is ignored: the alarm still rings")
     # pause stops it
     n=J(pg,"window.__paused");pg.click("[data-act=pause]");pg.wait_for_timeout(1300)
     check(pg.locator("#alarmBar").count()==0 and J(pg,"window.__paused")>n,"pausing stops the alarm and the sound")
