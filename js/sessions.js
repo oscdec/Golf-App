@@ -181,7 +181,7 @@ function start(ids,label){
   const asked=!!dayCI(Store.today()).start;
   run={id:Store.uid(),music:musicDefault(),label,date:Store.today(),startedAt:Date.now(),acc:0,since:asked?Date.now():null,i:0,ci:{start:asked?"day":null,end:null},cd:{},
     blocks:ids.map(id=>({s:id,min:SESS[id].min,at:0,games:[],...(SESS[id].routines&&SESS[id].routines.length===1?{r:SESS[id].routines[0],st:0,stAt:0,tally:{}}:{})}))};
-  saveRun();P.go("run");if(run.music)setTimeout(musicReminder,50);
+  saveRun();P.go("run");
 }
 function startOpen(o){
   if(run){P.go("run");return}
@@ -189,7 +189,7 @@ function startOpen(o){
   const asked=!!dayCI(Store.today()).start,up=o.mode==="up";
   run={id:Store.uid(),music:musicDefault(),label:"Open Practice",date:Store.today(),startedAt:Date.now(),acc:0,since:asked?Date.now():null,i:0,ci:{start:asked?"day":null,end:null},cd:{},
     blocks:[{s:"open",disc:d[0],title:"Open Practice · "+d[1],min:up?0:o.min,up,at:0,games:[]}]};
-  saveRun();P.go("run");if(run.music)setTimeout(musicReminder,50);
+  saveRun();P.go("run");
 }
 /* The Open Practice setup: discipline, then count up or a countdown length. Remembers the last choices (rg.settings.open). */
 let openDraft=null;
@@ -468,7 +468,8 @@ const isRinging=sec=>!!(run&&run.since&&!inCheck()&&!alarmMuted(sec)&&sec.left<=
 /* Music Mode (Nov 30): Android lets one app play at a time, so the hum pauses music or podcasts played to headphones.
    In Music Mode there is no hum and no lock-screen card; the alarm is short beeps through Web Audio, which plays over
    other audio and rises faster (10 s). The screen is NOT kept on (owner's choice: not in a pocket), so with the screen off
-   the app may sleep and the alarm can't be trusted: turning Music Mode on shows "Reminder: Set Your Own Timer".
+   the app may sleep and the alarm can't be trusted: tapping Music Mode on shows "Reminder: Set Your Own Timer"
+   (only on that tap; not when a session starts with it carried over).
    Default: off for the first session of each day; the choice then carries to later sessions that day until Check Out
    (rg.settings.music + rg.settings.musicDate). */
 const musicMode=()=>!!(run&&run.music);
