@@ -578,3 +578,10 @@ button,.ghost,.r-opt,.p-btn,.r-back,.r-name,.s-name,.r-title,summary,h2,h3,.seg 
 .s-ominstep input{width:4.2em;text-align:center;font:600 1.15rem var(--f-mono);border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg);padding:4px}
 .s-sumhd{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .s-music .r-opt{white-space:nowrap}
+
+/* pop-up reminder (Music Mode) */
+.s-modal{position:fixed;inset:0;z-index:80;background:rgba(10,15,22,.55);display:grid;place-items:center;padding:20px}
+.s-modalbox{background:var(--panel);color:var(--fg);border-radius:14px;padding:22px 20px;max-width:380px;width:100%;display:grid;gap:14px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.s-modalbox h2{margin:0;font:700 1.6rem/1.1 var(--f-display);text-transform:capitalize}
+.s-modalbox .hint{margin:0;font-size:.98rem}
+.s-modalbox .play{justify-self:stretch}

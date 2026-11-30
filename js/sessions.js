@@ -179,17 +179,17 @@ function start(ids,label){
   ids=ids.filter(id=>SESS[id]);if(!ids.length)return;
   /* The check-in is once a day: the first session of the day asks before the clock starts; later ones start right away. */
   const asked=!!dayCI(Store.today()).start;
-  run={id:Store.uid(),music:!!Store.get("settings",{}).music,label,date:Store.today(),startedAt:Date.now(),acc:0,since:asked?Date.now():null,i:0,ci:{start:asked?"day":null,end:null},cd:{},
+  run={id:Store.uid(),music:musicDefault(),label,date:Store.today(),startedAt:Date.now(),acc:0,since:asked?Date.now():null,i:0,ci:{start:asked?"day":null,end:null},cd:{},
     blocks:ids.map(id=>({s:id,min:SESS[id].min,at:0,games:[],...(SESS[id].routines&&SESS[id].routines.length===1?{r:SESS[id].routines[0],st:0,stAt:0,tally:{}}:{})}))};
-  saveRun();P.go("run");
+  saveRun();P.go("run");if(run.music)setTimeout(musicReminder,50);
 }
 function startOpen(o){
   if(run){P.go("run");return}
   const d=OPEN_DISC.find(x=>x[0]===o.disc);if(!d)return;
   const asked=!!dayCI(Store.today()).start,up=o.mode==="up";
-  run={id:Store.uid(),music:!!Store.get("settings",{}).music,label:"Open Practice",date:Store.today(),startedAt:Date.now(),acc:0,since:asked?Date.now():null,i:0,ci:{start:asked?"day":null,end:null},cd:{},
+  run={id:Store.uid(),music:musicDefault(),label:"Open Practice",date:Store.today(),startedAt:Date.now(),acc:0,since:asked?Date.now():null,i:0,ci:{start:asked?"day":null,end:null},cd:{},
     blocks:[{s:"open",disc:d[0],title:"Open Practice · "+d[1],min:up?0:o.min,up,at:0,games:[]}]};
-  saveRun();P.go("run");
+  saveRun();P.go("run");if(run.music)setTimeout(musicReminder,50);
 }
 /* The Open Practice setup: discipline, then count up or a countdown length. Remembers the last choices (rg.settings.open). */
 let openDraft=null;
@@ -316,7 +316,7 @@ function runView(){
       <div><div class="label" data-clock="leftlbl">Left In Session</div><div class="v" data-clock="left">0:00</div></div>
       <div><div class="label">Planned</div><div class="v">${clock(planned())}</div></div></div>
     ${paused?`<p class="s-paused">Paused. The clocks are stopped.</p>`:""}
-    <div class="s-alrow s-music"><span class="hint">${run.music?"<b>Music Mode on:</b> your own music or podcast keeps playing. Alarm beeps play over it. No lock-screen card; the screen stays on so the alarm can ring on time.":"Playing your own music or podcast? Turn on Music Mode so the app doesn't pause it."}</span>
+    <div class="s-alrow s-music"><span class="hint">${run.music?"<b>Music Mode on:</b> your own music or podcast keeps playing. No lock-screen card. Alarm beeps play over your audio while the app is on screen; with the screen off they may not ring on time, so set your own timer.":"Playing your own music or podcast? Turn on Music Mode so the app doesn't pause it."}</span>
       <button class="r-opt" data-act="music" aria-pressed="${!!run.music}">${run.music?"✓ Music Mode":"Music Mode"}</button></div>
     <div class="s-alrow"><span class="hint">Alarm at the end of each section · rises to your media volume${run.music?"":" · works with the screen locked"}</span>
       <button class="ghost sm" data-act="altest">Test</button><button class="ghost sm" data-act="altoggle" aria-pressed="${alarmOn()}">${alarmOn()?"Alarm On":"Alarm Off"}</button></div>
@@ -467,18 +467,23 @@ const alarmMuted=sec=>!!sec.up||!alarmOn()||!!(run.alarmOff||{})[sec.key];
 const isRinging=sec=>!!(run&&run.since&&!inCheck()&&!alarmMuted(sec)&&sec.left<=0&&sec.left>-CHIME_SECS*1000);
 /* Music Mode (Nov 30): Android lets one app play at a time, so the hum pauses music or podcasts played to headphones.
    In Music Mode there is no hum and no lock-screen card; the alarm is short beeps through Web Audio, which plays over
-   other audio, rising faster (10 s), and the screen is kept on (a page left in the background with the screen off can
-   be put to sleep, which would delay the alarm). Chosen per session in the clock panel; the last choice is the default. */
+   other audio and rises faster (10 s). The screen is NOT kept on (owner's choice: not in a pocket), so with the screen off
+   the app may sleep and the alarm can't be trusted: turning Music Mode on shows "Reminder: Set Your Own Timer".
+   Default: off for the first session of each day; the choice then carries to later sessions that day until Check Out
+   (rg.settings.music + rg.settings.musicDate). */
 const musicMode=()=>!!(run&&run.music);
-let wake=null;
-async function syncWake(){
-  const want=!!(run&&run.music&&run.since&&!inCheck()&&document.visibilityState==="visible");
-  if(want&&!wake){try{wake=await navigator.wakeLock?.request("screen");wake?.addEventListener("release",()=>{wake=null})}catch(e){wake=null}}
-  else if(!want&&wake){try{wake.release()}catch(e){}wake=null}
+const musicDefault=()=>{const st=Store.get("settings",{});return st.musicDate===Store.today()&&!!st.music};
+function setMusicDefault(on){const st=Store.get("settings",{});st.music=!!on;st.musicDate=on==null?null:Store.today();Store.set("settings",st)}
+function musicReminder(){
+  if(document.getElementById("musicTip"))return;
+  const m=document.createElement("div");m.id="musicTip";m.className="s-modal";m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");m.setAttribute("aria-labelledby","musicTipH");
+  m.innerHTML=`<div class="s-modalbox"><h2 id="musicTipH">Reminder: Set Your Own Timer</h2>
+    <p class="hint">Music Mode keeps your music playing, but with the screen off the app's alarm may not ring on time.</p>
+    <button class="play" data-close>Got It</button></div>`;
+  m.addEventListener("click",e=>{if(e.target===m||e.target.closest("[data-close]"))m.remove()});
+  document.body.appendChild(m);m.querySelector("[data-close]").focus();
 }
-document.addEventListener("visibilitychange",()=>syncWake());
 function syncAlarm(){
-  syncWake();
   if(!run||!run.since||inCheck()){
     if(alarmSig){Alarm.cancel();alarmSig=""}
     if(!run||musicMode())Lock.stop();else Lock.pause();
@@ -682,8 +687,8 @@ const act={
     if(!confirm("Discard this session? None of its time counts toward your practice, and nothing is marked done. Games you finished in it stay in their own history."))return;
     run=null;Store.set("run",null);P.go("",true);P.render()},
 
-  music(){if(!run)return;run.music=!run.music;const st=Store.get("settings",{});st.music=run.music;Store.set("settings",st);
-    alarmSig="";Alarm.cancel();if(run.music)Lock.stop();saveRun();P.render()},
+  music(){if(!run)return;run.music=!run.music;setMusicDefault(run.music);
+    alarmSig="";Alarm.cancel();if(run.music)Lock.stop();saveRun();P.render();if(run.music)musicReminder()},
   altoggle(){const st=Store.get("settings",{});st.alarm=!alarmOn();Store.set("settings",st);if(!st.alarm)Alarm.cancel();P.render()},
   /* Test: 12 seconds, rising from the same quiet start to full, so you can hear the climb. */
   altest(){if(musicMode()){Alarm.play(Date.now()+50,12,10);alarmSig="";setTimeout(()=>{Alarm.cancel();syncAlarm()},12300);return}
@@ -692,10 +697,10 @@ const act={
   ci(el){if(!run)return;run.cd=run.cd||{};const q=el.dataset.q;run.cd[q]=q==="hq"?+el.dataset.v:el.dataset.v;saveRun();P.render()},
   cistart(){if(!run||!CI_Q.every(([k])=>(run.cd||{})[k]!=null))return;run.ci.start={...run.cd,at:Date.now()};run.cd={};run.since=Date.now();
     const b=blk();if(b.r)b.stAt=0;saveRun();P.render()},
-  ciend(){if(!run||!CI_Q.every(([k])=>(run.cd||{})[k]!=null))return;run.ci.end={...run.cd,at:Date.now()};logRun()},
+  ciend(){if(!run||!CI_Q.every(([k])=>(run.cd||{})[k]!=null))return;setMusicDefault(null);run.ci.end={...run.cd,at:Date.now()};logRun()},
   cilater(){if(!run)return;run.ci.end=null;logRun()},
   co(el){const q=el.dataset.q;coDraft[q]=q==="hq"?+el.dataset.v:el.dataset.v;P.render()},
-  cosave(){if(!ciReady(coDraft))return;const d=Store.today(),c=Store.get("checkins",[]),last=plog().filter(x=>x.date===d&&x.run).pop();
+  cosave(){if(!ciReady(coDraft))return;setMusicDefault(null);const d=Store.today(),c=Store.get("checkins",[]),last=plog().filter(x=>x.date===d&&x.run).pop();
     c.push({run:last?last.run:null,date:d,when:"end",fun:coDraft.fun,life:coDraft.life,hq:coDraft.hq,at:Date.now()});Store.set("checkins",c);coDraft={};P.go("",true)},
   odisc(el){if(!openDraft)return;syncOpen();openDraft.disc=el.dataset.v;P.render()},
   omode(el){if(!openDraft)return;syncOpen();openDraft.mode=el.dataset.v;if(el.dataset.v==="down")openDraft.min=Math.max(5,Math.min(180,openDraft.min));P.render()},
