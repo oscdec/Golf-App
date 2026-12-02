@@ -196,7 +196,9 @@ function course(){
   <section class="panel i-card"><h2>Scoring mix per round</h2>${mx}</section>`;
 }
 /* ---------- Practice view ---------- */
-const DISC=[["Full swing","--s1"],["Wedges","--s2"],["Chipping","--s3"],["Putting","--s4"]];
+/* [stored discipline, colour token, label shown]. On Course (Nov/Dec 2026, Open Practice only) is slot 5 (magenta),
+   validated with the other four for stacked bars in light and dark. */
+const DISC=[["Full swing","--s1","Full Swing"],["Wedges","--s2","Wedges"],["Chipping","--s3","Chipping"],["Putting","--s4","Putting"],["On course","--s5","On Course"]];
 const CI_DAYS=60;
 const hm=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?(r?`${h}h ${r}m`:`${h}h`):`${r}m`};
 const yn=v=>v==="yes"?"Yes":v==="no"?"No":"—";
@@ -301,7 +303,7 @@ function drawBars(c){
   box.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}${m}</svg><div class="i-tip" hidden></div>`;
   const svg=box.querySelector("svg"),tipEl=box.querySelector(".i-tip");
   const show=e=>{const r=svg.getBoundingClientRect(),i=Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left-L)/slot))),w=c.weeks[i];
-    tipEl.innerHTML=`<b>Week of ${esc(short(w.of))}</b>`+DISC.map(([d,col])=>`<span><i style="background:var(${col})"></i>${esc(d)} <em>${hm(w.by[d]||0)}</em></span>`).join("")+`<span>Total <em>${hm(w.total)}</em></span>`;
+    tipEl.innerHTML=`<b>Week of ${esc(short(w.of))}</b>`+DISC.filter(([d])=>w.by[d]).map(([d,col,lab])=>`<span><i style="background:var(${col})"></i>${esc(lab)} <em>${hm(w.by[d]||0)}</em></span>`).join("")+`<span>Total <em>${hm(w.total)}</em></span>`;
     tipEl.hidden=false;const tw=tipEl.offsetWidth;tipEl.style.left=Math.max(0,Math.min(W-tw,X(i)-tw/2))+"px"};
   bindTip(svg,show,()=>{tipEl.hidden=true});
 }
@@ -314,10 +316,11 @@ function timeCard(){
   charts.push({kind:"bars",id:"iTime",weeks});
   const past=weeks.slice(0,-1).filter(w=>w.total),avg=avgN(past.map(w=>w.total));
   const tot=DISC.map(([d])=>[d,weeks.reduce((a,w)=>a+(w.by[d]||0),0)]),all=tot.reduce((a,x)=>a+x[1],0);
-  return `<div class="i-legend">${DISC.map(([d,col])=>`<span><i style="background:var(${col})"></i>${esc(d)}</span>`).join("")}</div>
+  const used=DISC.filter(([d])=>tot.find(t=>t[0]===d)[1]>0||d!=="On course");
+  return `<div class="i-legend">${used.map(([d,col,lab])=>`<span><i style="background:var(${col})"></i>${esc(lab)}</span>`).join("")}</div>
     <div class="i-chart" id="iTime" role="img" aria-label="Practice minutes per week by discipline, last 8 weeks"></div>
-    <p class="hint">This week ${hm(weeks[7].total)}${avg==null?"":` · ${hm(avg)} a week on average before that`}. Last 8 weeks: ${tot.map(([d,v])=>`${esc(d.toLowerCase())} ${pct(v,all)}%`).join(", ")}.</p>`
-    +table(["Week of",...DISC.map(d=>d[0]),"Total"],[...weeks].reverse().map(w=>[short(w.of),...DISC.map(([d])=>hm(w.by[d]||0)),hm(w.total)]));
+    <p class="hint">This week ${hm(weeks[7].total)}${avg==null?"":` · ${hm(avg)} a week on average before that`}. Last 8 weeks: ${tot.filter(([d,v])=>v||d!=="On course").map(([d,v])=>`${esc(d.toLowerCase())} ${pct(v,all)}%`).join(", ")}.</p>`
+    +table(["Week of",...used.map(d=>d[2]),"Total"],[...weeks].reverse().map(w=>[short(w.of),...used.map(([d])=>hm(w.by[d]||0)),hm(w.total)]));
 }
 
 /* games: one chart per variant (picked), each result plus the 12-game average to beat */

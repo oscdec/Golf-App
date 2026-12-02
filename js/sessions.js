@@ -136,7 +136,7 @@ const gamesOf=s=>(s.games||[]).map(g=>typeof g==="string"?{k:g,o:{}}:g);
 /* Open Practice (Nov 19): an unstructured block outside the week plan. I pick the discipline (so Insights files the
    minutes correctly) and a timer: a countdown (with the alarm at the end) or a clock that counts up until I finish.
    Blocks carry s:"open", disc, title, min (countdown minutes; 0 when counting up) and up:true when counting up. */
-const OPEN_DISC=[["Full swing","Full Swing",["driver","irons"]],["Wedges","Wedges",["wedges"]],["Chipping","Chipping",["chipping"]],["Putting","Putting",["putting"]]];
+const OPEN_DISC=[["Full swing","Full Swing",["driver","irons"]],["Wedges","Wedges",["wedges"]],["Chipping","Chipping",["chipping"]],["Putting","Putting",["putting"]],["On course","On Course",["general","mental"]]];
 const OPEN_MINS=[10,15,20,30,45,60,90];
 const sOf=b=>{if(b.s!=="open")return SESS[b.s];const d=OPEN_DISC.find(x=>x[0]===b.disc)||OPEN_DISC[0];
   return {title:b.title||"Open Practice · "+d[1],min:b.min||0,disc:d[0],where:"Open Practice",open:true,up:!!b.up,notes:["general",...d[2]]}};
