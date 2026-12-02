@@ -187,18 +187,18 @@ function startOpen(o){
   if(run){P.go("run");return}
   const d=OPEN_DISC.find(x=>x[0]===o.disc);if(!d)return;
   const asked=!!dayCI(Store.today()).start,up=o.mode==="up";
-  run={id:Store.uid(),music:musicDefault(),label:"Open Practice",date:Store.today(),startedAt:Date.now(),acc:0,since:asked?Date.now():null,i:0,ci:{start:asked?"day":null,end:null},cd:{},
+  run={id:Store.uid(),music:o.music==null?musicDefault():!!o.music,label:"Open Practice",date:Store.today(),startedAt:Date.now(),acc:0,since:asked?Date.now():null,i:0,ci:{start:asked?"day":null,end:null},cd:{},
     blocks:[{s:"open",disc:d[0],title:"Open Practice · "+d[1],min:up?0:o.min,up,at:0,games:[]}]};
   saveRun();P.go("run");
 }
 /* The Open Practice setup: discipline, then count up or a countdown length. Remembers the last choices (rg.settings.open). */
 let openDraft=null;
 function openView(){
-  if(!openDraft){const o=Store.get("settings",{}).open||{};openDraft={disc:null,mode:o.mode||"up",min:o.min||30,date:Store.today()}}
+  if(!openDraft){const o=Store.get("settings",{}).open||{};openDraft={disc:null,mode:o.mode||"up",min:o.min||30,date:Store.today(),music:musicDefault()}}
   const d=openDraft;if(run)d.mode="log";   /* while a session runs, only past practice can be entered */
   const log=d.mode==="log",today=Store.today();
   const modes=run?[["log","Already Practiced"]]:[["up","Count Up"],["down","Countdown"],["log","Already Practiced"]];
-  const hint=log?"Forgot to start the clock? Enter how long you practiced and the day. It's saved straight away: no timer and no check-in.":d.mode==="up"?"The clock counts up from zero. Tap Finish Session when you're done.":"The clock counts down, and the alarm sounds when it reaches zero (it works with the screen locked).";
+  const hint=log?"Forgot to start the clock? Enter how long you practiced and the day. It's saved straight away: no timer and no check-in.":d.mode==="up"?"The clock counts up from zero. Tap Finish Session when you're done.":d.music?"The clock counts down from the length you pick (no alarm in Music Mode).":"The clock counts down, and the alarm sounds when it reaches zero (it works with the screen locked).";
   return `<a class="r-back" href="#practice">‹ Practice</a>
   <header><h1>Open Practice</h1><p class="sub">No routine, no game: just you and a clock, or time you've already practiced. Pick what you're working on so the minutes count in the right place in Insights.</p></header>
   <section class="panel r-form">
@@ -208,9 +208,18 @@ function openView(){
     ${d.mode!=="up"?`<div class="r-field"><div class="label">${log?"How Long You Practiced":"Countdown Length"}</div><div class="r-opts s-omins">${OPEN_MINS.map(m=>`<button class="r-opt" data-act="omin" data-v="${m}" aria-pressed="${d.min===m}">${m} min</button>`).join("")}</div>
       <div class="stepper p-step s-ominstep"><button data-act="omin" data-d="-5" aria-label="5 minutes less">−</button><label><input id="oMin" type="number" inputmode="numeric" min="${log?1:5}" max="${log?300:180}" value="${d.min}" aria-label="Minutes"> min</label><button data-act="omin" data-d="5" aria-label="5 minutes more">+</button></div>
       <p class="hint">Tap a length, type the minutes, or use − and + (5 minutes a tap).</p></div>`:""}
+    ${log?"":`<div class="s-alrow s-music"><span class="hint">${d.music?(d.mode==="up"?"<b>Music Mode on:</b> your own audio keeps playing; no lock-screen card.":"<b>Music Mode on:</b> your own audio keeps playing. No alarm and no lock-screen card: set your own timer."):"Playing your own music or podcast? Turn on Music Mode before you start so the app doesn't pause it."}</span>
+      <button class="r-opt" data-act="omusic" aria-pressed="${!!d.music}">${d.music?"✓ Music Mode":"Music Mode"}</button></div>`}
     ${log?`<div class="r-field"><label class="label" for="oDate">Day You Practiced</label><input class="r-input" type="date" id="oDate" max="${today}" value="${esc(d.date)}"></div>`:""}
   </section>
   <button class="play r-wide" data-act="${log?"osave":"ostart"}"${d.disc?"":" disabled"}>${!d.disc?(log?"Pick A Discipline To Save":"Pick A Discipline To Start"):log?"Save Practice":"Start Open Practice"}</button>`;
+}
+/* The Music Mode switch in the clock panel (count-up blocks have no alarm, so their note only mentions the lock screen). */
+function musicRow(b){
+  const on=!!run.music,note=on?(b.up?"<b>Music Mode on:</b> your own audio keeps playing; no lock-screen card.":"<b>Music Mode on:</b> your own audio keeps playing. No alarm and no lock-screen card: set your own timer.")
+    :"Playing your own music or podcast? Music Mode keeps it playing.";
+  return `<div class="s-alrow s-music"><span class="hint">${note}</span>
+      <button class="r-opt" data-act="music" aria-pressed="${on}">${on?"✓ Music Mode":"Music Mode"}</button></div>`;
 }
 /* Keep what was typed in the minutes and date boxes when the screen redraws. */
 function syncOpen(){if(!openDraft)return;const m=document.getElementById("oMin"),dt=document.getElementById("oDate");
@@ -309,6 +318,7 @@ function runView(){
       <div><div class="label">Timer</div><div class="v">Count Up</div></div><div><div class="label">Started</div><div class="v">${esc(new Date(run.startedAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}</div></div></div>
     ${paused?`<p class="s-paused">Paused. The clock is stopped.</p>`:""}
     <p class="hint s-upnote">No alarm: the clock counts up until you tap Finish Session.</p>
+    ${musicRow(b)}
   </section>`:`${stepNow?`<div class="s-big"><div class="label">${esc(stepNow.name)} · <span data-clock="steplbl">left</span></div><div class="clock" data-clock="step">0:00</div><div class="p-bar"><i data-clock="stepbar"></i></div></div>`
       :`<div class="s-big"><div class="label">${esc(s.title)} · <span data-clock="blocklbl">left</span></div><div class="clock" data-clock="block">0:00</div><div class="p-bar"><i data-clock="bar"></i></div></div>`}
     <div class="s-tot${stepNow?" four":""}">${stepNow?`<div><div class="label" data-clock="blockhd">Block Left</div><div class="v" data-clock="block">0:00</div></div>`:""}
@@ -316,8 +326,7 @@ function runView(){
       <div><div class="label" data-clock="leftlbl">Left In Session</div><div class="v" data-clock="left">0:00</div></div>
       <div><div class="label">Planned</div><div class="v">${clock(planned())}</div></div></div>
     ${paused?`<p class="s-paused">Paused. The clocks are stopped.</p>`:""}
-    <div class="s-alrow s-music"><span class="hint">${run.music?"<b>Music Mode on:</b> your own audio keeps playing. No alarm and no lock-screen card: set your own timer.":"Playing your own music or podcast? Music Mode keeps it playing."}</span>
-      <button class="r-opt" data-act="music" aria-pressed="${!!run.music}">${run.music?"✓ Music Mode":"Music Mode"}</button></div>
+    ${musicRow(b)}
   </section>`}
   <div class="row s-ctl"><button class="play" data-act="next">${last?"Finish Session":"Finish Block"}</button>
     <button class="ghost" data-act="pause">${paused?"Resume":"Pause"}</button>
@@ -682,7 +691,8 @@ const act={
     run=null;Store.set("run",null);P.go("",true);P.render()},
 
   music(){if(!run)return;run.music=!run.music;setMusicDefault(run.music);
-    alarmSig="";Alarm.cancel();if(run.music)Lock.stop();saveRun();P.render();if(run.music)musicReminder()},
+    alarmSig="";Alarm.cancel();if(run.music)Lock.stop();saveRun();P.render();if(run.music&&!blk().up)musicReminder()},
+  omusic(){if(!openDraft)return;syncOpen();openDraft.music=!openDraft.music;setMusicDefault(openDraft.music);P.render();if(openDraft.music&&openDraft.mode!=="up")musicReminder()},
   ci(el){if(!run)return;run.cd=run.cd||{};const q=el.dataset.q;run.cd[q]=q==="hq"?+el.dataset.v:el.dataset.v;saveRun();P.render()},
   cistart(){if(!run||!CI_Q.every(([k])=>(run.cd||{})[k]!=null))return;run.ci.start={...run.cd,at:Date.now()};run.cd={};run.since=Date.now();
     const b=blk();if(b.r)b.stAt=0;saveRun();P.render()},
